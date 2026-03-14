@@ -1,0 +1,20 @@
+train: c:\kaggle_data\train
+val: c:\kaggle_data\valid
+
+nc: 4
+names: ['accident', 'traffic', 'environment', 'cleanliness']
+
+
+
+from ultralytics import YOLO
+
+# تحميل الموديل الأساسي (YOLOv8n)
+model = YOLO('yolov8n.pt')
+
+# تدريب الموديل على الداتا بتاعتك
+model.train(
+    data='C:/Users/VIP Store/Desktop/AI_Training/data.yaml',  # مسار ملف إعدادات البيانات
+    epochs=50,         # عدد مرات التدريب (تقدر تزودها لـ100)
+    batch=16,          # حجم الدفعة
+    imgsz=640          # حجم الصورة
+)

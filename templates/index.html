@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عين البلد - AIN AL BALAD</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Google Maps API - Replace YOUR_API_KEY with your actual Google Maps API key -->
+    <!-- If you don't have an API key, the map will show a message and users can enter location manually -->
+    <script>
+        // Make initMap available globally before loading Google Maps API
+        window.initMap = function() {
+            // This will be overridden by script.js if Google Maps loads successfully
+            // If Google Maps doesn't load, script.js will handle the fallback
+            console.log('initMap callback called, but Google Maps may not be loaded yet');
+        };
+        
+        // Google Maps API Key
+        const googleMapsApiKey = 'AIzaSyD2LouU4jQBTLTWAZIfNej6KZV74LD3LYo';
+        
+        // Load Google Maps API if key is valid
+        if (googleMapsApiKey && googleMapsApiKey !== 'YOUR_API_KEY' && googleMapsApiKey.length > 20) {
+            const script = document.createElement('script');
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&libraries=places&callback=initMap`;
+            script.async = true;
+            script.defer = true;
+            script.onerror = function() {
+                console.error('Failed to load Google Maps API');
+                // Show error message after script loads
+                setTimeout(function() {
+                    const mapElement = document.getElementById('map');
+                    if (mapElement) {
+                        mapElement.innerHTML = `
+                            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; background: #f3f4f6; border-radius: 8px;">
+                                <div style="font-size: 3rem; margin-bottom: 15px;">📍</div>
+                                <p style="color: #6b7280; font-size: 1rem; margin-bottom: 10px;">خريطة غير متاحة / Map Unavailable</p>
+                                <p style="color: #9ca3af; font-size: 0.85rem; line-height: 1.5;">
+                                    يمكنك إدخال الموقع يدوياً في حقل النص أعلاه<br>
+                                    You can enter the location manually in the text field above
+                                </p>
+                            </div>
+                        `;
+                    }
+                }, 100);
+            };
+            document.head.appendChild(script);
+        } else {
+            // API key not set, show message after page loads
+            window.addEventListener('DOMContentLoaded', function() {
+                setTimeout(function() {
+                    const mapElement = document.getElementById('map');
+                    if (mapElement) {
+                        mapElement.innerHTML = `
+                            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; background: #f3f4f6; border-radius: 8px;">
+                                <div style="font-size: 3rem; margin-bottom: 15px;">📍</div>
+                                <p style="color: #6b7280; font-size: 1rem; margin-bottom: 10px;">خريطة غير متاحة / Map Unavailable</p>
+                                <p style="color: #9ca3af; font-size: 0.85rem; line-height: 1.5;">
+                                    يمكنك إدخال الموقع يدوياً في حقل النص أعلاه<br>
+                                    You can enter the location manually in the text field above
+                                </p>
+                            </div>
+                        `;
+                    }
+                }, 100);
+            });
+        }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 id="app-title">عين البلد</h1>
+            <p id="app-subtitle">صور، ارفَع، وسيب الباقي علينا</p>
+            <div class="header-actions">
+                <a href="/dashboard" class="nav-link" id="dashboard-link">لوحة التحكم</a>
+                <div class="language-switcher">
+                    <button class="lang-btn active" data-lang="ar" id="lang-ar">العربية</button>
+                    <button class="lang-btn" data-lang="en" id="lang-en">English</button>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div class="upload-box" id="upload-box">
+                    <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <p id="upload-text">اضغط أو اسحب الصورة هنا للتحميل (اختياري)</p>
+                    <p class="upload-hint" id="upload-hint">PNG, JPG, JPEG حتى 16MB - أو اتركه فارغاً وأرسل تقرير نصي فقط</p>
+                    <input type="file" id="image-input" accept="image/*" hidden>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-group">
+                        <label for="location-input" id="location-label">الموقع:</label>
+                        <input type="text" id="location-input" placeholder="أدخل موقع المشكلة">
+                        <p class="form-hint" id="location-hint">أو اختر الموقع من الخريطة أدناه</p>
+                    </div>
+                    <div class="form-group">
+                        <label id="map-label">اختر الموقع على الخريطة:</label>
+                        <div style="position: relative; margin-bottom: 10px;">
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="map-search-input" placeholder="ابحث عن مكان..." style="flex: 1; padding: 10px 45px 10px 15px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 0.95rem; outline: none; transition: border-color 0.3s;">
+                                <button type="button" id="map-search-btn" style="background: var(--primary-color); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 1rem; display: flex; align-items: center; gap: 6px; transition: all 0.3s;" title="بحث">
+                                    <span>🔍</span>
+                                    <span id="search-btn-text" style="display: none;">بحث</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="map" style="width: 100%; height: 300px; border-radius: 8px; margin-top: 10px;"></div>
+                        <div style="margin-top: 10px; font-size: 0.9rem; color: var(--text-secondary);">
+                            <span id="coordinates-display">الإحداثيات: غير محدد</span>
+                        </div>
+                        <input type="hidden" id="latitude-input" name="latitude">
+                        <input type="hidden" id="longitude-input" name="longitude">
+                    </div>
+                    <div class="form-group">
+                        <label for="notes-input" id="notes-label">ملاحظات إضافية:</label>
+                        <div style="position: relative;">
+                            <textarea id="notes-input" rows="3" placeholder="أدخل أي تفاصيل إضافية أو اضغط على الميكروفون للتحدث"></textarea>
+                            <button type="button" id="voice-input-btn" class="voice-btn" title="التحدث بدلاً من الكتابة">
+                                <span id="voice-icon">🎤</span>
+                                <span id="voice-status" style="display: none;"></span>
+                            </button>
+                        </div>
+                        <p class="form-hint" id="notes-hint">سيتم تحديد الجهة المختصة تلقائياً بناءً على تحليل الصورة والملاحظات</p>
+                    </div>
+                    <button class="analyze-btn" id="analyze-btn" disabled>
+                        <span id="analyze-text">تحليل الصورة</span>
+                        <span class="loader" id="loader" style="display: none;"></span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="results-section" id="results-section" style="display: none;">
+                <div class="result-card">
+                    <h2 id="result-title">نتائج التحليل</h2>
+                    
+                    <div class="image-preview">
+                        <img id="result-image" src="" alt="Uploaded image">
+                    </div>
+
+                    <div class="caption-box">
+                        <h3 id="caption-title">الوصف التلقائي:</h3>
+                        <p id="caption-text" class="caption-text"></p>
+                    </div>
+
+                    <div class="suggestion-box" id="suggestion-box" style="display: none;">
+                        <h3 id="suggestion-title">الجهة المختصة المحددة:</h3>
+                        <div class="suggestion-content">
+                            <div class="suggestion-main">
+                                <span id="suggested-department-name" class="suggested-dept-name"></span>
+                                <span id="suggestion-confidence" class="confidence-badge"></span>
+                            </div>
+                            <p id="suggestion-hint" class="suggestion-hint"></p>
+                            <div id="matched-keywords-list" class="matched-keywords"></div>
+                        </div>
+                    </div>
+
+                    <div class="analysis-box">
+                        <h3 id="analysis-title">تحليل الكائنات المكتشفة:</h3>
+                        <div id="analysis-summary" class="summary-box"></div>
+                        
+                        <div class="classifications-grid">
+                            <div class="classification-category">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                    <h4 id="high-conf-title" style="margin: 0;">كائنات عالية الثقة:</h4>
+                                    <span style="font-size: 0.75rem; color: #10b981; background: #d1fae5; padding: 2px 8px; border-radius: 12px; font-weight: 600;">70%+</span>
+                                </div>
+                                <p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 10px 0;">كائنات تم اكتشافها بثقة عالية (70% وأكثر)</p>
+                                <div id="high-confidence-list" class="classification-list"></div>
+                            </div>
+                            <div class="classification-category">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                                    <h4 id="moderate-conf-title" style="margin: 0;">كائنات متوسطة الثقة:</h4>
+                                    <span style="font-size: 0.75rem; color: #f59e0b; background: #fef3c7; padding: 2px 8px; border-radius: 12px; font-weight: 600;">50-70%</span>
+                                </div>
+                                <p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 10px 0;">كائنات تم اكتشافها بثقة متوسطة (50% - 70%)</p>
+                                <div id="moderate-confidence-list" class="classification-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="detailed-analysis">
+                            <h4 id="detailed-title">تحليل تفصيلي:</h4>
+                            <div id="people-section" class="detail-section" style="display: none;">
+                                <h5 id="people-title">الأشخاص:</h5>
+                                <div id="people-list"></div>
+                            </div>
+                            <div id="tools-section" class="detail-section" style="display: none;">
+                                <h5 id="tools-title">الأدوات:</h5>
+                                <div id="tools-list"></div>
+                            </div>
+                            <div id="objects-section" class="detail-section" style="display: none;">
+                                <h5 id="objects-title">الكائنات:</h5>
+                                <div id="objects-list"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metadata-box">
+                        <div class="metadata-item">
+                            <span id="location-label-result">الموقع:</span>
+                            <span id="location-value"></span>
+                        </div>
+                        <div class="metadata-item">
+                            <span id="department-label-result">الجهة المختصة:</span>
+                            <span id="department-value"></span>
+                        </div>
+                        <div class="metadata-item">
+                            <span id="notes-label-result">ملاحظات:</span>
+                            <span id="notes-value"></span>
+                        </div>
+                        <div class="metadata-item">
+                            <span id="timestamp-label">الوقت:</span>
+                            <span id="timestamp-value"></span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                        <button class="new-analysis-btn" id="new-analysis-btn" style="flex: 1;">
+                            <span id="new-analysis-text">تحليل جديد</span>
+                        </button>
+                        <a href="/dashboard" class="new-analysis-btn" id="dashboard-link-btn" style="flex: 1; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                            <span id="view-dashboard-text">عرض جميع التقارير</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p id="footer-text">© 2024 عين البلد - تطبيق تحليل الصور بالذكاء الاصطناعي</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
+
